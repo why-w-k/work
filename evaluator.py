@@ -47,6 +47,8 @@ class ReturnException(Exception):
 
 # ============================================================
 # 内置函数
+#
+# 所有内置函数统一接收一个 arguments 列表。
 # ============================================================
 
 def builtin_say(arguments):
@@ -58,6 +60,107 @@ def builtin_say(arguments):
 
     print(arguments[0])
     return None
+
+
+def builtin_ask(arguments):
+    if len(arguments) != 1:
+        raise TypeError(
+            "运行时错误：ask() 需要一个参数，"
+            f"实际收到 {len(arguments)} 个"
+        )
+
+    prompt = arguments[0]
+    text = input(prompt)
+
+    return text
+
+
+def builtin_ask_int(arguments):
+    if len(arguments) != 1:
+        raise TypeError(
+            "运行时错误：askInt() 需要一个参数，"
+            f"实际收到 {len(arguments)} 个"
+        )
+
+    prompt = arguments[0]
+    text = input(prompt)
+
+    try:
+        value = int(text)
+    except ValueError:
+        raise RuntimeError(
+            f"运行时错误：无法将输入内容 {text!r} 转换为整数"
+        ) from None
+
+    return value
+
+
+def builtin_len(arguments):
+    if len(arguments) != 1:
+        raise TypeError(
+            "运行时错误：len() 需要一个参数，"
+            f"实际收到 {len(arguments)} 个"
+        )
+
+    value = arguments[0]
+
+    if not isinstance(value, (list, str)):
+        raise RuntimeError(
+            "运行时错误：len() 的参数必须是数组或字符串"
+        )
+
+    return len(value)
+
+
+def builtin_push(arguments):
+    if len(arguments) != 2:
+        raise TypeError(
+            "运行时错误：push() 需要两个参数，"
+            f"实际收到 {len(arguments)} 个"
+        )
+
+    array_value = arguments[0]
+    value = arguments[1]
+
+    if not isinstance(array_value, list):
+        raise RuntimeError(
+            "运行时错误：push() 的第一个参数必须是数组"
+        )
+
+    array_value.append(value)
+
+    return None
+
+
+def builtin_str(arguments):
+    if len(arguments) != 1:
+        raise TypeError(
+            "运行时错误：str() 需要一个参数，"
+            f"实际收到 {len(arguments)} 个"
+        )
+
+    value = arguments[0]
+
+    return str(value)
+
+
+def builtin_int(arguments):
+    if len(arguments) != 1:
+        raise TypeError(
+            "运行时错误：int() 需要一个参数，"
+            f"实际收到 {len(arguments)} 个"
+        )
+
+    text = arguments[0]
+
+    try:
+        value = int(text)
+    except (ValueError, TypeError):
+        raise RuntimeError(
+            f"运行时错误：无法将 {text!r} 转换为整数"
+        ) from None
+
+    return value
 
 
 # ============================================================
@@ -78,9 +181,16 @@ class Environment:
         # 外层环境
         self.parent = parent
 
-        # 只在最外层环境注册内置函数
+        # 只在最外层环境注册内置函数。
+        # 子环境可以通过 parent 查找到它们。
         if self.parent is None:
             self.builtins["say"] = builtin_say
+            self.builtins["ask"] = builtin_ask
+            self.builtins["askInt"] = builtin_ask_int
+            self.builtins["len"] = builtin_len
+            self.builtins["push"] = builtin_push
+            self.builtins["str"] = builtin_str
+            self.builtins["int"] = builtin_int
 
     # --------------------------------------------------------
     # 变量操作
@@ -246,10 +356,6 @@ class Evaluator:
 
         # ====================================================
         # 结构体定义
-        #
-        # 当前结构体初始化不依赖定义信息，因此定义本身不需要
-        # 执行任何操作。这里接受 StructDefNode，使包含结构体
-        # 定义的程序可以正常运行。
         # ====================================================
 
         if isinstance(node, StructDefNode):
@@ -343,7 +449,6 @@ class Evaluator:
         # ====================================================
 
         if isinstance(node, AssignNode):
-            # 先计算赋值右侧的值
             value = self.eval(node.value, env)
 
             # 普通变量赋值
@@ -499,14 +604,12 @@ class Evaluator:
             if node.else_block is None:
                 return None
 
-            # else if 分支
             if isinstance(node.else_block, IfNode):
                 return self.eval(
                     node.else_block,
                     env
                 )
 
-            # 普通 else 分支
             return self.eval_block(
                 node.else_block,
                 env
@@ -641,7 +744,6 @@ class Evaluator:
             except ReturnException as return_signal:
                 return return_signal.value
 
-            # 没有 return 时返回 None
             return None
 
         # ====================================================
@@ -737,4 +839,28 @@ if __name__ == "__main__":
     """
 
     print("测试四：数组与结构体")
+    run(source_code)
+
+    print()
+
+    # 测试五：全部内置函数
+    # 该测试会等待用户输入姓名和年龄。
+    source_code = """
+    let name = ask("请输入姓名：");
+    let age = askInt("请输入年龄：");
+
+    let numbers = [1, 2, 3];
+    push(numbers, 4);
+
+    say(len(numbers));
+    say(len("why"));
+
+    say(str(123));
+    say(int("456"));
+
+    say(name);
+    say(age + 1);
+    """
+
+    print("测试五：内置函数")
     run(source_code)
