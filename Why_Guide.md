@@ -19,12 +19,10 @@
 一个最小程序如下：
 
 ```why
-func main() {
-    say("Hello, World!");
-}
+say("Hello, World!");
 ```
 
-程序从 `main` 函数开始执行。`main` 函数不接受参数，也不返回结果。
+**why 是脚本式语言，自上而下执行。** 顶层语句会按照书写顺序依次执行，不需要定义 `main` 函数作为程序入口。函数定义本身不会立即执行函数体，只有被调用时才会执行。
 
 ---
 
@@ -615,21 +613,19 @@ for i in 5 .. 5 {
 
 初版不支持自定义步长和反向区间，需要倒序时可以使用 `while`。
 
-### 12.3 数组遍历 `for` 循环
-
-当 `in` 后面是数组时，循环变量依次取得数组中的每个元素：
+**初版只支持区间 `for` 循环，遍历数组请用 `while`。** 例如：
 
 ```why
 let names = ["Alice", "Bob", "Carol"];
+let i = 0;
 
-for name in names {
-    say(name);
+while i < len(names) {
+    say(names[i]);
+    i = i + 1;
 }
 ```
 
-循环变量只在当前循环中有效。
-
-### 12.4 `break` 和 `continue`
+### 12.3 `break` 和 `continue`
 
 `break` 立即结束当前循环：
 
@@ -786,10 +782,8 @@ say(factorial(5));
 ```why
 # hello.why
 
-func main() {
-    say("Hello, World!");
-    say("你好，why！");
-}
+say("Hello, World!");
+say("你好，why！");
 ```
 
 运行结果：
@@ -827,14 +821,11 @@ func fib(n: Int) -> Int {
     return b;
 }
 
-func main() {
-    let n = askInt("请输入要输出的项数：");
+let n = askInt("请输入要输出的项数：");
 
-    if n < 0 {
-        say("项数不能为负数");
-        return;
-    }
-
+if n < 0 {
+    say("项数不能为负数");
+} else {
     say("斐波那契数列的前 " + str(n) + " 项：");
 
     for i in 0 .. n {
@@ -878,6 +869,7 @@ func main() {
 
 <top-level-decl> ::= <struct-decl>
                    | <func-decl>
+                   | <statement>
 
 <struct-decl>    ::= "struct" IDENT "{"
                      { <field-decl> }
@@ -932,10 +924,8 @@ func main() {
 
 <while-stmt>     ::= "while" <expression> <block>
 
-<for-stmt>       ::= "for" IDENT "in" <for-source> <block>
-
-<for-source>     ::= <expression> ".." <expression>
-                   | <expression>
+<for-stmt>       ::= "for" IDENT "in" <expression>
+                     ".." <expression> <block>
 
 <return-stmt>    ::= "return" [ <expression> ] ";"
 
@@ -1046,7 +1036,7 @@ func main() {
 4. 数组字面量和结构体字面量必须写在同一行。
 5. 解析类型标注并保存到语法树即可，暂时不进行静态类型检查。
 6. 暂不支持浮点数、空值、类、异常和函数重载。
-7. `for` 区间只支持左闭右开区间，不支持自定义步长。
+7. 初版只支持左闭右开的区间 `for` 循环，不支持自定义步长；遍历数组请使用 `while`。
 8. 表达式可以按照附录中的优先级使用递归下降方法解析。
 9. 语义分析阶段只检查变量是否声明、函数是否存在、参数数量、字段是否存在等必要信息。
 10. 数组下标越界、除零、输入转换失败和非法运行时运算均作为运行时错误处理。
