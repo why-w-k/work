@@ -17,14 +17,13 @@ class LetNode:
         # 变量初始值对应的表达式节点
         self.value = value
 
-        # 可选的类型标注，例如 Int、String 或 [Int]
-        # 没有类型标注时为 None
+        # 可选的类型标注，没有类型标注时为 None
         self.type_annotation = type_annotation
 
 
 class AssignNode:
     def __init__(self, name, value):
-        # 被赋值的变量名
+        # 当前只需要支持简单变量赋值，因此保存变量名即可
         self.name = name
 
         # 赋值右侧的表达式节点
@@ -33,37 +32,49 @@ class AssignNode:
 
 class BinOpNode:
     def __init__(self, left, op, right):
-        # 左操作数对应的表达式节点
+        # 左操作数
         self.left = left
 
-        # 操作符，例如 +、-、*、/、%
+        # 二元操作符，例如 +、*、<、==、and、or
         self.op = op
 
-        # 右操作数对应的表达式节点
+        # 右操作数
         self.right = right
+
+
+class UnaryOpNode:
+    def __init__(self, op, operand):
+        # 一元操作符，目前为 not
+        self.op = op
+
+        # 操作数对应的表达式节点
+        self.operand = operand
 
 
 class NumberNode:
     def __init__(self, value):
-        # 数字字面量的值
         self.value = value
 
 
 class StringNode:
     def __init__(self, value):
-        # 字符串字面量的值
+        self.value = value
+
+
+class BoolNode:
+    def __init__(self, value):
+        # value 为 Python 的 True 或 False
         self.value = value
 
 
 class VarNode:
     def __init__(self, name):
-        # 被引用的变量名
         self.name = name
 
 
 class CallNode:
     def __init__(self, name, args):
-        # 被调用的函数名，例如 say
+        # 被调用的函数名
         self.name = name
 
         # 实参表达式节点组成的列表
@@ -72,5 +83,4 @@ class CallNode:
 
 class ExprStmt:
     def __init__(self, expression):
-        # 表达式语句包含的表达式节点
         self.expression = expression
