@@ -16,6 +16,7 @@ from ast_nodes import CallNode
 from ast_nodes import ExprStmt
 from ast_nodes import IfNode
 from ast_nodes import WhileNode
+from ast_nodes import ForNode
 from ast_nodes import BreakNode
 from ast_nodes import ContinueNode
 from ast_nodes import FuncDefNode
@@ -47,8 +48,6 @@ class ReturnException(Exception):
 
 # ============================================================
 # 内置函数
-#
-# 所有内置函数统一接收一个 arguments 列表。
 # ============================================================
 
 def builtin_say(arguments):
@@ -69,10 +68,7 @@ def builtin_ask(arguments):
             f"实际收到 {len(arguments)} 个"
         )
 
-    prompt = arguments[0]
-    text = input(prompt)
-
-    return text
+    return input(arguments[0])
 
 
 def builtin_ask_int(arguments):
@@ -82,8 +78,7 @@ def builtin_ask_int(arguments):
             f"实际收到 {len(arguments)} 个"
         )
 
-    prompt = arguments[0]
-    text = input(prompt)
+    text = input(arguments[0])
 
     try:
         value = int(text)
@@ -128,7 +123,6 @@ def builtin_push(arguments):
         )
 
     array_value.append(value)
-
     return None
 
 
@@ -139,9 +133,7 @@ def builtin_str(arguments):
             f"实际收到 {len(arguments)} 个"
         )
 
-    value = arguments[0]
-
-    return str(value)
+    return str(arguments[0])
 
 
 def builtin_int(arguments):
@@ -169,20 +161,11 @@ def builtin_int(arguments):
 
 class Environment:
     def __init__(self, parent=None):
-        # 当前环境中的变量
         self.variables = {}
-
-        # 当前环境中的用户函数
         self.functions = {}
-
-        # 当前环境中的内置函数
         self.builtins = {}
-
-        # 外层环境
         self.parent = parent
 
-        # 只在最外层环境注册内置函数。
-        # 子环境可以通过 parent 查找到它们。
         if self.parent is None:
             self.builtins["say"] = builtin_say
             self.builtins["ask"] = builtin_ask
@@ -192,20 +175,10 @@ class Environment:
             self.builtins["str"] = builtin_str
             self.builtins["int"] = builtin_int
 
-    # --------------------------------------------------------
-    # 变量操作
-    # --------------------------------------------------------
-
     def define(self, name, value):
-        """
-        在当前环境中定义变量。
-        """
         self.variables[name] = value
 
     def get(self, name):
-        """
-        读取变量，找不到时递归查找父环境。
-        """
         if name in self.variables:
             return self.variables[name]
 
@@ -217,9 +190,6 @@ class Environment:
         )
 
     def set(self, name, value):
-        """
-        更新变量实际所在的环境。
-        """
         if name in self.variables:
             self.variables[name] = value
             return
@@ -232,20 +202,10 @@ class Environment:
             f"运行时错误：不能给未定义的变量 {name!r} 赋值"
         )
 
-    # --------------------------------------------------------
-    # 用户函数操作
-    # --------------------------------------------------------
-
     def define_function(self, name, function_node):
-        """
-        在当前环境中保存用户函数定义。
-        """
         self.functions[name] = function_node
 
     def get_function(self, name):
-        """
-        查找用户函数，找不到时返回 None。
-        """
         if name in self.functions:
             return self.functions[name]
 
@@ -254,14 +214,7 @@ class Environment:
 
         return None
 
-    # --------------------------------------------------------
-    # 内置函数操作
-    # --------------------------------------------------------
-
     def get_builtin(self, name):
-        """
-        查找内置函数，找不到时返回 None。
-        """
         if name in self.builtins:
             return self.builtins[name]
 
@@ -277,9 +230,6 @@ class Environment:
 
 class Evaluator:
     def eval_block(self, statements, parent_env):
-        """
-        在一个新的子环境中执行普通代码块。
-        """
         block_env = Environment(parent=parent_env)
         result = None
 
@@ -289,9 +239,6 @@ class Evaluator:
         return result
 
     def check_array_index(self, array_value, index):
-        """
-        检查数组对象和下标是否合法。
-        """
         if not isinstance(array_value, list):
             raise TypeError(
                 "运行时错误：只有数组才能使用下标访问"
@@ -309,14 +256,7 @@ class Evaluator:
             )
 
     def eval(self, node, env):
-        """
-        递归计算或执行 AST 节点。
-        """
-
-        # ====================================================
         # 整个程序
-        # ====================================================
-
         if isinstance(node, Program):
             result = None
 
@@ -325,10 +265,7 @@ class Evaluator:
 
             return result
 
-        # ====================================================
         # 字面量
-        # ====================================================
-
         if isinstance(node, NumberNode):
             return node.value
 
@@ -338,10 +275,7 @@ class Evaluator:
         if isinstance(node, BoolNode):
             return node.value
 
-        # ====================================================
         # 数组字面量
-        # ====================================================
-
         if isinstance(node, ArrayNode):
             elements = []
 
@@ -354,17 +288,11 @@ class Evaluator:
 
             return elements
 
-        # ====================================================
         # 结构体定义
-        # ====================================================
-
         if isinstance(node, StructDefNode):
             return None
 
-        # ====================================================
         # 结构体初始化
-        # ====================================================
-
         if isinstance(node, StructInitNode):
             struct_value = {
                 "__struct_name__": node.struct_name
@@ -383,10 +311,7 @@ class Evaluator:
 
             return struct_value
 
-        # ====================================================
         # 数组下标访问
-        # ====================================================
-
         if isinstance(node, IndexAccessNode):
             object_value = self.eval(
                 node.object_expr,
@@ -405,10 +330,7 @@ class Evaluator:
 
             return object_value[index]
 
-        # ====================================================
         # 结构体字段访问
-        # ====================================================
-
         if isinstance(node, FieldAccessNode):
             object_value = self.eval(
                 node.object_expr,
@@ -428,35 +350,24 @@ class Evaluator:
 
             return object_value[node.field_name]
 
-        # ====================================================
         # 变量声明
-        # ====================================================
-
         if isinstance(node, LetNode):
             value = self.eval(node.value, env)
             env.define(node.name, value)
             return None
 
-        # ====================================================
         # 变量引用
-        # ====================================================
-
         if isinstance(node, VarNode):
             return env.get(node.name)
 
-        # ====================================================
         # 赋值
-        # ====================================================
-
         if isinstance(node, AssignNode):
             value = self.eval(node.value, env)
 
-            # 普通变量赋值
             if isinstance(node.target, VarNode):
                 env.set(node.target.name, value)
                 return None
 
-            # 数组下标赋值
             if isinstance(node.target, IndexAccessNode):
                 object_value = self.eval(
                     node.target.object_expr,
@@ -476,7 +387,6 @@ class Evaluator:
                 object_value[index] = value
                 return None
 
-            # 结构体字段赋值
             if isinstance(node.target, FieldAccessNode):
                 object_value = self.eval(
                     node.target.object_expr,
@@ -503,14 +413,10 @@ class Evaluator:
                 "运行时错误：无效的赋值目标"
             )
 
-        # ====================================================
         # 二元运算
-        # ====================================================
-
         if isinstance(node, BinOpNode):
             left = self.eval(node.left, env)
 
-            # and 使用短路求值
             if node.op == "and":
                 if not left:
                     return False
@@ -518,7 +424,6 @@ class Evaluator:
                 right = self.eval(node.right, env)
                 return bool(right)
 
-            # or 使用短路求值
             if node.op == "or":
                 if left:
                     return True
@@ -528,7 +433,6 @@ class Evaluator:
 
             right = self.eval(node.right, env)
 
-            # 算术运算
             if node.op == "+":
                 return left + right
 
@@ -544,7 +448,6 @@ class Evaluator:
             if node.op == "%":
                 return left % right
 
-            # 比较运算
             if node.op == "<":
                 return left < right
 
@@ -567,10 +470,7 @@ class Evaluator:
                 f"暂不支持二元操作符：{node.op}"
             )
 
-        # ====================================================
         # 一元运算
-        # ====================================================
-
         if isinstance(node, UnaryOpNode):
             operand = self.eval(node.operand, env)
 
@@ -581,17 +481,11 @@ class Evaluator:
                 f"暂不支持一元操作符：{node.op}"
             )
 
-        # ====================================================
         # 表达式语句
-        # ====================================================
-
         if isinstance(node, ExprStmt):
             return self.eval(node.expression, env)
 
-        # ====================================================
         # if / else if / else
-        # ====================================================
-
         if isinstance(node, IfNode):
             condition = self.eval(node.condition, env)
 
@@ -615,10 +509,7 @@ class Evaluator:
                 env
             )
 
-        # ====================================================
         # while 循环
-        # ====================================================
-
         if isinstance(node, WhileNode):
             result = None
 
@@ -637,20 +528,70 @@ class Evaluator:
 
             return result
 
-        # ====================================================
-        # break 和 continue
-        # ====================================================
+        # 区间 for 循环
+        if isinstance(node, ForNode):
+            start_value = self.eval(
+                node.start_expr,
+                env
+            )
 
+            end_value = self.eval(
+                node.end_expr,
+                env
+            )
+
+            if not isinstance(start_value, int):
+                raise TypeError(
+                    "运行时错误：for 循环的起点必须是整数"
+                )
+
+            if not isinstance(end_value, int):
+                raise TypeError(
+                    "运行时错误：for 循环的终点必须是整数"
+                )
+
+            result = None
+
+            # Python range 同样是左闭右开区间。
+            # 起点和终点只在循环开始前计算一次。
+            for current_value in range(
+                start_value,
+                end_value
+            ):
+                # 每次迭代创建独立子环境
+                iteration_env = Environment(parent=env)
+
+                # 循环变量只存在于本次迭代环境中
+                iteration_env.define(
+                    node.var_name,
+                    current_value
+                )
+
+                try:
+                    for statement in node.body:
+                        result = self.eval(
+                            statement,
+                            iteration_env
+                        )
+
+                except BreakException:
+                    break
+
+                except ContinueException:
+                    # Python for 会自动进入下一个取值，
+                    # 不需要手动增加循环变量
+                    continue
+
+            return result
+
+        # break 和 continue
         if isinstance(node, BreakNode):
             raise BreakException()
 
         if isinstance(node, ContinueNode):
             raise ContinueException()
 
-        # ====================================================
         # 函数定义
-        # ====================================================
-
         if isinstance(node, FuncDefNode):
             env.define_function(
                 node.name,
@@ -658,10 +599,7 @@ class Evaluator:
             )
             return None
 
-        # ====================================================
-        # return 语句
-        # ====================================================
-
+        # return
         if isinstance(node, ReturnNode):
             if node.value is None:
                 value = None
@@ -673,12 +611,8 @@ class Evaluator:
 
             raise ReturnException(value)
 
-        # ====================================================
         # 函数调用
-        # ====================================================
-
         if isinstance(node, CallNode):
-            # 先计算全部实参
             arguments = []
 
             for argument_node in node.args:
@@ -688,13 +622,11 @@ class Evaluator:
                 )
                 arguments.append(argument_value)
 
-            # 优先查找内置函数
             builtin_function = env.get_builtin(node.name)
 
             if builtin_function is not None:
                 return builtin_function(arguments)
 
-            # 查找用户定义的函数
             function_node = env.get_function(node.name)
 
             if function_node is None:
@@ -702,7 +634,6 @@ class Evaluator:
                     f"运行时错误：未知函数 {node.name!r}"
                 )
 
-            # 检查实参和形参数量
             expected_count = len(function_node.params)
             actual_count = len(arguments)
 
@@ -713,10 +644,8 @@ class Evaluator:
                     f"实际收到 {actual_count} 个"
                 )
 
-            # 创建函数调用环境
             function_env = Environment(parent=env)
 
-            # 绑定形参和实参
             index = 0
 
             while index < len(function_node.params):
@@ -731,7 +660,6 @@ class Evaluator:
 
                 index = index + 1
 
-            # 执行函数体并捕获 return
             try:
                 result = None
 
@@ -746,10 +674,6 @@ class Evaluator:
 
             return None
 
-        # ====================================================
-        # 尚未支持的节点
-        # ====================================================
-
         raise NotImplementedError(
             f"暂不支持执行 {node.__class__.__name__} 节点"
         )
@@ -760,17 +684,12 @@ class Evaluator:
 # ============================================================
 
 def run(source_code):
-    """
-    串联 lexer、parser 和 Evaluator，执行 why 源代码。
-    """
     ast = parse(source_code)
 
     env = Environment()
     evaluator = Evaluator()
 
-    result = evaluator.eval(ast, env)
-
-    return result
+    return evaluator.eval(ast, env)
 
 
 # ============================================================
@@ -778,89 +697,52 @@ def run(source_code):
 # ============================================================
 
 if __name__ == "__main__":
-    # 测试一：算术运算
+    # 测试一：for 循环累加 1、2、3、4，不包含终点 5
     source_code = """
-    let x = 10;
-    let y = 20;
-    say(x + y * 2);
-    """
-
-    print("测试一：算术运算")
-    run(source_code)
-
-    print()
-
-    # 测试二：while 循环
-    source_code = """
-    let i = 1;
     let sum = 0;
 
-    while i <= 10 {
+    for i in 1 .. 5 {
         sum = sum + i;
-        i = i + 1;
     }
 
     say(sum);
     """
 
-    print("测试二：while 计算 1 到 10 的累加和")
+    print("测试一：for 循环累加")
     run(source_code)
 
     print()
 
-    # 测试三：递归函数
+    # 测试二：循环变量不会覆盖外部同名变量
     source_code = """
-    func fib(n: Int) -> Int {
-        if n <= 1 {
-            return n;
-        }
+    let i = 100;
 
-        return fib(n - 1) + fib(n - 2);
+    for i in 0 .. 3 {
+        say(i);
     }
 
-    say(fib(10));
+    say(i);
     """
 
-    print("测试三：递归计算斐波那契数列")
+    print("测试二：for 循环变量作用域")
     run(source_code)
 
     print()
 
-    # 测试四：数组和结构体
+    # 测试三：for 循环中的 break 和 continue
     source_code = """
-    let arr = [1, 2, 3];
-    arr[0] = 10;
-    say(arr[0]);
+    for i in 0 .. 10 {
+        if i == 2 {
+            continue;
+        }
 
-    let alice = Student { name: "Alice", score: 90 };
-    alice.score = 95;
-    say(alice.name);
-    say(alice.score);
+        if i == 5 {
+            break;
+        }
+
+        say(i);
+    }
     """
 
-    print("测试四：数组与结构体")
-    run(source_code)
-
-    print()
-
-    # 测试五：全部内置函数
-    # 该测试会等待用户输入姓名和年龄。
-    source_code = """
-    let name = ask("请输入姓名：");
-    let age = askInt("请输入年龄：");
-
-    let numbers = [1, 2, 3];
-    push(numbers, 4);
-
-    say(len(numbers));
-    say(len("why"));
-
-    say(str(123));
-    say(int("456"));
-
-    say(name);
-    say(age + 1);
-    """
-
-    print("测试五：内置函数")
+    print("测试三：for 循环中的 break 和 continue")
     run(source_code)

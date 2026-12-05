@@ -1,0 +1,7 @@
+func factorial(n: Int) -> Int {
+    if n <= 1 {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+say(factorial(5)); # 预期输出: 120

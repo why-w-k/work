@@ -1,0 +1,16 @@
+let sum = 0;
+for i in 0 .. 11 {
+    if i % 2 == 0 {
+        sum = sum + i;
+    }
+}
+say(sum); # 预期输出: 30 (0+2+4+6+8+10)
+
+let count = 0;
+while true {
+    count = count + 1;
+    if count == 5 {
+        break;
+    }
+}
+say(count); # 预期输出: 5

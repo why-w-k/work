@@ -1,0 +1,11 @@
+struct Student { name: String; score: Int; }
+let students = [];
+push(students, Student { name: "Alice", score: 90 });
+push(students, Student { name: "Bob", score: 85 });
+
+let alice = students[0];
+alice.score = 95;
+
+say(alice.name); # 预期输出: Alice
+say(alice.score); # 预期输出: 95
+say(len(students)); # 预期输出: 2

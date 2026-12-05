@@ -18,6 +18,7 @@ from ast_nodes import CallNode
 from ast_nodes import ExprStmt
 from ast_nodes import IfNode
 from ast_nodes import WhileNode
+from ast_nodes import ForNode
 from ast_nodes import FuncDefNode
 from ast_nodes import ReturnNode
 from ast_nodes import BreakNode
@@ -29,14 +30,7 @@ from ast_nodes import FieldAccessNode
 from ast_nodes import IndexAccessNode
 
 
-# ============================================================
-# 运算符优先级
-#
-# 越靠后的规则，优先级越高。
-# 字段访问和数组下标访问通过 postfix_expression 的语法结构
-# 保证优先级最高。
-# ============================================================
-
+# 越靠后的运算符，优先级越高
 precedence = (
     ("left", "OR"),
     ("left", "AND"),
@@ -50,9 +44,6 @@ precedence = (
 
 # ============================================================
 # 程序与顶层声明
-#
-# 普通语句、函数定义和结构体定义都可以出现在顶层。
-# 函数定义和结构体定义不能出现在函数或控制流代码块内部。
 # ============================================================
 
 def p_program(p):
@@ -78,29 +69,17 @@ def p_top_level_list_many(p):
     p[0] = declarations
 
 
-def p_top_level_decl_statement(p):
+def p_top_level_decl(p):
     """
     top_level_decl : statement
-    """
-    p[0] = p[1]
-
-
-def p_top_level_decl_function(p):
-    """
-    top_level_decl : function_definition
-    """
-    p[0] = p[1]
-
-
-def p_top_level_decl_struct(p):
-    """
-    top_level_decl : struct_definition
+                   | function_definition
+                   | struct_definition
     """
     p[0] = p[1]
 
 
 # ============================================================
-# 普通语句列表
+# 语句列表与语句分类
 # ============================================================
 
 def p_statement_list_one(p):
@@ -119,62 +98,17 @@ def p_statement_list_many(p):
     p[0] = statements
 
 
-# ============================================================
-# 语句分类
-# ============================================================
-
-def p_statement_let(p):
+def p_statement(p):
     """
     statement : let_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_assign(p):
-    """
-    statement : assign_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_expression(p):
-    """
-    statement : expression_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_if(p):
-    """
-    statement : if_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_while(p):
-    """
-    statement : while_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_return(p):
-    """
-    statement : return_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_break(p):
-    """
-    statement : break_statement
-    """
-    p[0] = p[1]
-
-
-def p_statement_continue(p):
-    """
-    statement : continue_statement
+              | assign_statement
+              | expression_statement
+              | if_statement
+              | while_statement
+              | for_statement
+              | return_statement
+              | break_statement
+              | continue_statement
     """
     p[0] = p[1]
 
@@ -198,7 +132,7 @@ def p_block_empty(p):
 
 
 # ============================================================
-# 变量声明
+# 变量声明与赋值
 # ============================================================
 
 def p_let_statement_without_type(p):
@@ -223,17 +157,37 @@ def p_let_statement_with_type(p):
     )
 
 
+def p_assign_statement(p):
+    """
+    assign_statement : postfix_expression ASSIGN expression SEMICOLON
+    """
+    target = p[1]
+    value = p[3]
+
+    if not isinstance(
+        target,
+        (
+            VarNode,
+            FieldAccessNode,
+            IndexAccessNode
+        )
+    ):
+        raise SyntaxError(
+            "语法错误：赋值左侧必须是变量、数组下标或结构体字段"
+        )
+
+    p[0] = AssignNode(target, value)
+
+
+def p_expression_statement(p):
+    """
+    expression_statement : expression SEMICOLON
+    """
+    p[0] = ExprStmt(p[1])
+
+
 # ============================================================
 # 类型标注
-#
-# 支持：
-# Int
-# String
-# Bool
-# Void
-# Student
-# [Int]
-# [[Int]]
 # ============================================================
 
 def p_type_annotation_basic(p):
@@ -255,50 +209,7 @@ def p_type_annotation_array(p):
 
 
 # ============================================================
-# 变量赋值
-# ============================================================
-
-def p_assign_statement(p):
-    """
-    assign_statement : postfix_expression ASSIGN expression SEMICOLON
-    """
-    target = p[1]
-    value = p[3]
-
-    # postfix_expression 还可能包含函数字面量、函数调用等表达式。
-    # 这些表达式虽然符合 postfix_expression 的语法，
-    # 但不能作为赋值目标，因此在这里限制合法的目标节点。
-    if not isinstance(
-        target,
-        (
-            VarNode,
-            FieldAccessNode,
-            IndexAccessNode
-        )
-    ):
-        raise SyntaxError(
-            "语法错误：赋值左侧必须是变量、数组下标或结构体字段"
-        )
-
-    p[0] = AssignNode(
-        target,
-        value
-    )
-
-
-# ============================================================
-# 表达式语句
-# ============================================================
-
-def p_expression_statement(p):
-    """
-    expression_statement : expression SEMICOLON
-    """
-    p[0] = ExprStmt(p[1])
-
-
-# ============================================================
-# if 语句
+# if / else if / else
 # ============================================================
 
 def p_if_statement_without_else(p):
@@ -349,13 +260,35 @@ def p_while_statement(p):
 
 
 # ============================================================
-# 函数定义
+# 区间 for 循环
 #
-# 分别处理：
-# 1. 无参数、无返回类型标注
-# 2. 有参数、无返回类型标注
-# 3. 无参数、有返回类型标注
-# 4. 有参数、有返回类型标注
+# 例如：
+# for i in 0 .. 10 {
+#     say(i);
+# }
+#
+# RANGE 对应词法分析器中的 ..。
+# ============================================================
+
+def p_for_statement(p):
+    """
+    for_statement : FOR IDENTIFIER IN expression RANGE expression block
+    """
+    var_name = p[2]
+    start_expr = p[4]
+    end_expr = p[6]
+    body = p[7]
+
+    p[0] = ForNode(
+        var_name,
+        start_expr,
+        end_expr,
+        body
+    )
+
+
+# ============================================================
+# 函数定义
 # ============================================================
 
 def p_function_definition_no_params_no_return_type(p):
@@ -405,12 +338,6 @@ def p_function_definition_with_params_and_return_type(p):
         p[8]
     )
 
-
-# ============================================================
-# 函数参数列表
-#
-# 每个参数保存为：(参数名, 类型标注)
-# ============================================================
 
 def p_param_list_one(p):
     """
@@ -469,14 +396,6 @@ def p_continue_statement(p):
 
 # ============================================================
 # 结构体定义
-#
-# 例如：
-# struct Student {
-#     name: String;
-#     score: Int;
-# }
-#
-# 结构体定义的右大括号后不需要分号。
 # ============================================================
 
 def p_struct_definition_empty(p):
@@ -523,7 +442,7 @@ def p_field_decl(p):
 
 
 # ============================================================
-# 二元运算和一元 not
+# 表达式
 # ============================================================
 
 def p_expression_binary_operation(p):
@@ -567,18 +486,7 @@ def p_expression_postfix(p):
 
 
 # ============================================================
-# 后缀表达式
-#
-# 字段访问和数组下标访问在这里连续向左结合。
-#
-# 例如 a.b[0].c 会构造为：
-# FieldAccessNode(
-#     IndexAccessNode(
-#         FieldAccessNode(VarNode("a"), "b"),
-#         NumberNode(0)
-#     ),
-#     "c"
-# )
+# 后缀表达式：字段访问与数组下标访问
 # ============================================================
 
 def p_postfix_expression_primary(p):
@@ -716,7 +624,7 @@ def p_argument_list_many(p):
 
 
 # ============================================================
-# 字面量单行限制检查
+# 字面量单行限制
 # ============================================================
 
 def check_literal_same_line(p, opening_index, closing_index, literal_name):
@@ -732,13 +640,6 @@ def check_literal_same_line(p, opening_index, closing_index, literal_name):
 
 # ============================================================
 # 数组字面量
-#
-# 支持：
-# []
-# [1, 2, 3]
-# [1 + 2, 3 * 4]
-#
-# 整个字面量必须位于同一行。
 # ============================================================
 
 def p_array_literal_empty(p):
@@ -787,12 +688,6 @@ def p_element_list_many(p):
 
 # ============================================================
 # 结构体初始化
-#
-# 支持：
-# Student { name: "Alice", score: 90 }
-# EmptyStruct { }
-#
-# 整个字面量必须位于同一行。
 # ============================================================
 
 def p_struct_initialization_empty(p):
@@ -853,7 +748,7 @@ def p_field_init(p):
 
 
 # ============================================================
-# 语法错误处理
+# 错误处理与解析入口
 # ============================================================
 
 def p_error(p):
@@ -869,14 +764,10 @@ def p_error(p):
     )
 
 
-# 构建语法分析器
 parser = yacc.yacc()
 
 
 def parse(source_code):
-    """
-    将 why 源代码解析为 Program 节点。
-    """
     lexer.lineno = 1
 
     result = parser.parse(
@@ -888,13 +779,7 @@ def parse(source_code):
 
 
 # ============================================================
-# 将 AST 转换为字典，方便查看树形结构
-#
-# 同时处理：
-# 1. AST 节点
-# 2. 语句列表
-# 3. 参数和字段使用的元组
-# 4. 数字、字符串、布尔值和 None
+# AST 显示辅助函数
 # ============================================================
 
 def ast_to_dict(node):
@@ -941,96 +826,18 @@ def ast_to_dict(node):
 # ============================================================
 
 if __name__ == "__main__":
-    # 测试一：算术运算与函数调用
-    source_code = "let x = 1 + 2 * 3; say(x);"
-
-    ast = parse(source_code)
-
-    print("测试一：算术运算与函数调用")
-    pprint(
-        ast_to_dict(ast),
-        sort_dicts=False
-    )
-
-    print()
-
-    # 测试二：比较运算与逻辑运算
-    source_code = "let a = 10; let b = 20; let c = a < b and true;"
-
-    ast = parse(source_code)
-
-    print("测试二：比较运算与逻辑运算")
-    pprint(
-        ast_to_dict(ast),
-        sort_dicts=False
-    )
-
-    print()
-
-    # 测试三：while 循环与 if / else
     source_code = """
-    let i = 0;
+    let sum = 0;
 
-    while i < 10 {
-        if i == 5 {
-            say("five");
-        } else {
-            i = i + 1;
-        }
+    for i in 1 .. 5 {
+        sum = sum + i;
     }
+
+    say(sum);
     """
 
     ast = parse(source_code)
 
-    print("测试三：while 循环与 if / else")
-    pprint(
-        ast_to_dict(ast),
-        sort_dicts=False
-    )
-
-    print()
-
-    # 测试四：结构体、函数、return、数组和字段访问
-    source_code = """
-    struct Student {
-        name: String;
-        score: Int;
-    }
-
-    func add(a: Int) -> Int {
-        return a + 1;
-    }
-
-    let arr = [1, 2, 3];
-    let alice = Student { name: "Alice", score: 90 };
-    say(alice.name);
-    """
-
-    ast = parse(source_code)
-
-    print("测试四：函数、数组与结构体")
-    pprint(
-        ast_to_dict(ast),
-        sort_dicts=False
-    )
-
-    
-    print()
-
-    # 测试五：普通变量、数组下标和结构体字段赋值
-    source_code = """
-    let x = 0;
-    let arr = [1, 2, 3];
-    let alice = Student { name: "Alice", score: 90 };
-
-    x = 10;
-    arr[0] = 10 + 2;
-    alice.score = 95;
-    """
-
-    ast = parse(source_code)
-
-    print("测试五：变量、数组下标与结构体字段赋值")
     pprint(
         ast_to_dict(ast),
         sort_dicts=False
