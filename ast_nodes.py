@@ -5,49 +5,34 @@
 
 class Program:
     def __init__(self, statements):
-        # 整个程序包含的语句列表
+        # 顶层声明和语句组成的列表
         self.statements = statements
 
 
 class LetNode:
     def __init__(self, name, value, type_annotation=None):
-        # 变量名
         self.name = name
-
-        # 变量初始值对应的表达式节点
         self.value = value
-
-        # 可选的类型标注，没有类型标注时为 None
         self.type_annotation = type_annotation
 
 
 class AssignNode:
     def __init__(self, name, value):
-        # 被赋值的变量名
+        # 当前仍然只支持简单变量赋值
         self.name = name
-
-        # 赋值右侧的表达式节点
         self.value = value
 
 
 class BinOpNode:
     def __init__(self, left, op, right):
-        # 左操作数
         self.left = left
-
-        # 二元操作符，例如 +、*、<、==、and、or
         self.op = op
-
-        # 右操作数
         self.right = right
 
 
 class UnaryOpNode:
     def __init__(self, op, operand):
-        # 一元操作符，目前为 not
         self.op = op
-
-        # 操作数对应的表达式节点
         self.operand = operand
 
 
@@ -63,7 +48,6 @@ class StringNode:
 
 class BoolNode:
     def __init__(self, value):
-        # value 为 Python 的 True 或 False
         self.value = value
 
 
@@ -74,10 +58,7 @@ class VarNode:
 
 class CallNode:
     def __init__(self, name, args):
-        # 被调用的函数名
         self.name = name
-
-        # 实参表达式节点组成的列表
         self.args = args
 
 
@@ -88,23 +69,89 @@ class ExprStmt:
 
 class IfNode:
     def __init__(self, condition, then_block, else_block=None):
-        # if 的条件表达式
         self.condition = condition
-
-        # if 条件成立时执行的语句列表
         self.then_block = then_block
 
-        # 可能的值：
-        # 1. None：没有 else
-        # 2. 语句列表：普通 else 代码块
-        # 3. IfNode：else if 分支
+        # None：没有 else
+        # list：普通 else 代码块
+        # IfNode：else if 分支
         self.else_block = else_block
 
 
 class WhileNode:
     def __init__(self, condition, body):
-        # while 的条件表达式
         self.condition = condition
-
-        # 循环体包含的语句列表
         self.body = body
+
+
+class FuncDefNode:
+    def __init__(self, name, params, return_type, body):
+        self.name = name
+
+        # 参数列表中的每一项为：
+        # (参数名, 类型标注)
+        self.params = params
+
+        # 没有返回类型标注时为 None
+        self.return_type = return_type
+
+        # 函数体语句列表
+        self.body = body
+
+
+class ReturnNode:
+    def __init__(self, value=None):
+        # return; 时 value 为 None
+        self.value = value
+
+
+class BreakNode:
+    def __init__(self):
+        pass
+
+
+class ContinueNode:
+    def __init__(self):
+        pass
+
+
+class ArrayNode:
+    def __init__(self, elements):
+        # 数组元素表达式节点组成的列表
+        self.elements = elements
+
+
+class StructDefNode:
+    def __init__(self, name, fields):
+        self.name = name
+
+        # 字段列表中的每一项为：
+        # (字段名, 类型标注)
+        self.fields = fields
+
+
+class StructInitNode:
+    def __init__(self, struct_name, fields):
+        self.struct_name = struct_name
+
+        # 使用列表保持字段的书写顺序。
+        # 每一项为：(字段名, 字段值表达式节点)
+        self.fields = fields
+
+
+class FieldAccessNode:
+    def __init__(self, object_expr, field_name):
+        # 被访问的对象表达式
+        self.object_expr = object_expr
+
+        # 点号后面的字段名
+        self.field_name = field_name
+
+
+class IndexAccessNode:
+    def __init__(self, object_expr, index_expr):
+        # 被索引的对象表达式
+        self.object_expr = object_expr
+
+        # 方括号中的下标表达式
+        self.index_expr = index_expr
