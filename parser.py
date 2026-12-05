@@ -478,6 +478,16 @@ def p_expression_not(p):
     )
 
 
+def p_expression_unary_minus(p):
+    """
+    expression : MINUS expression %prec NOT
+    """
+    p[0] = UnaryOpNode(
+        p[1],
+        p[2]
+    )
+
+
 def p_expression_postfix(p):
     """
     expression : postfix_expression

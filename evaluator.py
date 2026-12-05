@@ -472,10 +472,16 @@ class Evaluator:
 
         # 一元运算
         if isinstance(node, UnaryOpNode):
-            operand = self.eval(node.operand, env)
+            operand = self.eval(
+                node.operand,
+                env
+            )
 
             if node.op == "not":
                 return not operand
+
+            if node.op == "-":
+                return -operand
 
             raise NotImplementedError(
                 f"暂不支持一元操作符：{node.op}"
@@ -745,4 +751,20 @@ if __name__ == "__main__":
     """
 
     print("测试三：for 循环中的 break 和 continue")
+    run(source_code)
+
+
+    print()
+
+    source_code = """
+    let x = -5;
+
+    say(x);
+    say(-10 + 20);
+    say(-2 * 3);
+    say(-(2 + 3));
+    say(- -5);
+    """
+
+    print("测试：一元负号")
     run(source_code)
