@@ -1,0 +1,268 @@
+# 学生成绩管理系统
+# 所有数据在程序运行期间保存在 students 数组中。
+
+struct Student {
+    name: String;
+    score: Int;
+}
+
+# 输出程序标题和当前系统说明。
+func show_header() {
+    say("==============================");
+    say("       学生成绩管理系统");
+    say("==============================");
+    say("学生数据仅保存在本次运行中。");
+}
+
+# 输出交互菜单。
+func show_menu() {
+    say("");
+    say("请选择要执行的操作：");
+    say("1: 添加学生");
+    say("2: 查看全部学生");
+    say("3: 查询最高分");
+    say("4: 计算平均分");
+    say("5: 退出系统");
+}
+
+# 根据分数返回便于阅读的成绩等级。
+func score_level(score: Int) -> String {
+    if score >= 90 {
+        return "优秀";
+    } else if score >= 80 {
+        return "良好";
+    } else if score >= 60 {
+        return "及格";
+    } else {
+        return "待提高";
+    }
+}
+
+# 打印单个学生的信息，序号从 1 开始显示。
+func print_student(student: Student, index: Int) {
+    say("第 " + str(index) + " 位学生");
+    say("姓名：" + student.name);
+    say("成绩：" + str(student.score));
+    say("等级：" + score_level(student.score));
+    say("------------------------------");
+}
+
+# 添加学生到数组末尾。
+func add_student(students: [Student]) {
+    say("");
+    say("---- 添加学生 ----");
+
+    let name = ask("请输入学生姓名：");
+
+    while name == "" {
+        say("姓名不能为空，请重新输入。");
+        name = ask("请输入学生姓名：");
+    }
+
+    let score = askInt("请输入学生成绩（整数）：");
+    let student = Student { name: name, score: score };
+
+    push(students, student);
+    say("添加成功！");
+    say("姓名：" + student.name);
+    say("成绩：" + str(student.score));
+    say("当前学生总数：" + str(len(students)));
+}
+
+# 按数组顺序遍历并打印所有学生。
+func print_all(students: [Student]) {
+    say("");
+    say("---- 全部学生 ----");
+
+    let count = len(students);
+
+    if count == 0 {
+        say("目前还没有学生记录。");
+    } else {
+        say("学生人数：" + str(count));
+        say("------------------------------");
+
+        let i = 0;
+        while i < len(students) {
+            print_student(students[i], i + 1);
+            i = i + 1;
+        }
+
+        print_summary(students);
+        say("全部学生信息已显示。");
+    }
+}
+
+# 返回最高分学生在数组中的位置；数组为空时返回 -1。
+func find_max(students: [Student]) -> Int {
+    let count = len(students);
+
+    if count == 0 {
+        return -1;
+    }
+
+    let max_index = 0;
+    let i = 1;
+
+    while i < len(students) {
+        if students[i].score > students[max_index].score {
+            max_index = i;
+        }
+
+        i = i + 1;
+    }
+
+    return max_index;
+}
+
+# 返回最低分学生在数组中的位置；数组为空时返回 -1。
+func find_min(students: [Student]) -> Int {
+    let count = len(students);
+
+    if count == 0 {
+        return -1;
+    }
+
+    let min_index = 0;
+    let i = 1;
+
+    while i < len(students) {
+        if students[i].score < students[min_index].score {
+            min_index = i;
+        }
+
+        i = i + 1;
+    }
+
+    return min_index;
+}
+
+# 统计达到及格线的学生人数。
+func count_passed(students: [Student]) -> Int {
+    let passed = 0;
+    let i = 0;
+
+    while i < len(students) {
+        if students[i].score >= 60 {
+            passed = passed + 1;
+        }
+
+        i = i + 1;
+    }
+
+    return passed;
+}
+
+# 统计成绩达到优秀等级的人数。
+func count_excellent(students: [Student]) -> Int {
+    let excellent = 0;
+    let i = 0;
+
+    while i < len(students) {
+        if students[i].score >= 90 {
+            excellent = excellent + 1;
+        }
+
+        i = i + 1;
+    }
+
+    return excellent;
+}
+
+# 计算平均分。why 的整数除法会舍弃小数部分。
+func get_average(students: [Student]) -> Int {
+    let count = len(students);
+
+    if count == 0 {
+        return 0;
+    }
+
+    let total = 0;
+    let i = 0;
+
+    while i < len(students) {
+        total = total + students[i].score;
+        i = i + 1;
+    }
+
+    return total / count;
+}
+
+# 在查看全部学生时，输出总体成绩概况。
+func print_summary(students: [Student]) {
+    let count = len(students);
+
+    if count == 0 {
+        say("没有可供统计的成绩。");
+        return;
+    }
+
+    let average = get_average(students);
+    let passed = count_passed(students);
+    let failed = count - passed;
+    let excellent = count_excellent(students);
+    let min_index = find_min(students);
+    let max_index = find_max(students);
+
+    say("");
+    say("---- 成绩概况 ----");
+    say("记录总数：" + str(count));
+    say("及格人数：" + str(passed));
+    say("未及格人数：" + str(failed));
+    say("优秀人数（90 分及以上）：" + str(excellent));
+    say("平均分（整数结果）：" + str(average));
+    say("最高分：" + str(students[max_index].score));
+    say("最低分：" + str(students[min_index].score));
+    say("------------------------------");
+}
+
+# 创建学生数组，并进入主菜单循环。
+let students: [Student] = [];
+
+show_header();
+
+while true {
+    show_menu();
+
+    let choice = askInt("请输入菜单编号：");
+
+    if choice == 1 {
+        add_student(students);
+    } else if choice == 2 {
+        print_all(students);
+    } else if choice == 3 {
+        say("");
+        say("---- 最高分查询 ----");
+
+        let max_index = find_max(students);
+
+        if max_index == -1 {
+            say("目前没有学生记录，无法查询最高分。");
+        } else {
+            let top_student = students[max_index];
+            say("最高分学生如下：");
+            print_student(top_student, max_index + 1);
+        }
+    } else if choice == 4 {
+        say("");
+        say("---- 平均分统计 ----");
+
+        let count = len(students);
+
+        if count == 0 {
+            say("目前没有学生记录，平均分暂不可计算。");
+        } else {
+            let average = get_average(students);
+            say("学生人数：" + str(count));
+            say("平均分（整数结果）：" + str(average));
+        }
+    } else if choice == 5 {
+        say("");
+        say("感谢使用学生成绩管理系统。");
+        say("本次运行共录入 " + str(len(students)) + " 位学生。");
+        break;
+    } else {
+        say("");
+        say("无效的菜单编号，请输入 1 到 5。");
+    }
+}
