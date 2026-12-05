@@ -23,7 +23,7 @@ class LetNode:
 
 class AssignNode:
     def __init__(self, name, value):
-        # 当前只需要支持简单变量赋值，因此保存变量名即可
+        # 被赋值的变量名
         self.name = name
 
         # 赋值右侧的表达式节点
@@ -84,3 +84,27 @@ class CallNode:
 class ExprStmt:
     def __init__(self, expression):
         self.expression = expression
+
+
+class IfNode:
+    def __init__(self, condition, then_block, else_block=None):
+        # if 的条件表达式
+        self.condition = condition
+
+        # if 条件成立时执行的语句列表
+        self.then_block = then_block
+
+        # 可能的值：
+        # 1. None：没有 else
+        # 2. 语句列表：普通 else 代码块
+        # 3. IfNode：else if 分支
+        self.else_block = else_block
+
+
+class WhileNode:
+    def __init__(self, condition, body):
+        # while 的条件表达式
+        self.condition = condition
+
+        # 循环体包含的语句列表
+        self.body = body

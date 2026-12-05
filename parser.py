@@ -16,6 +16,8 @@ from ast_nodes import BoolNode
 from ast_nodes import VarNode
 from ast_nodes import CallNode
 from ast_nodes import ExprStmt
+from ast_nodes import IfNode
+from ast_nodes import WhileNode
 
 
 # ============================================================
@@ -71,6 +73,13 @@ def p_statement_list_many(p):
     p[0] = statements
 
 
+# ============================================================
+# 语句分类
+#
+# let、赋值和表达式语句以分号结尾。
+# if 和 while 以代码块的右大括号结尾，不需要分号。
+# ============================================================
+
 def p_statement_let(p):
     """
     statement : let_statement
@@ -90,6 +99,41 @@ def p_statement_expression(p):
     statement : expression_statement
     """
     p[0] = p[1]
+
+
+def p_statement_if(p):
+    """
+    statement : if_statement
+    """
+    p[0] = p[1]
+
+
+def p_statement_while(p):
+    """
+    statement : while_statement
+    """
+    p[0] = p[1]
+
+
+# ============================================================
+# 代码块
+#
+# 代码块直接返回 Python 语句列表。
+# 同时支持空代码块。
+# ============================================================
+
+def p_block_with_statements(p):
+    """
+    block : LBRACE statement_list RBRACE
+    """
+    p[0] = p[2]
+
+
+def p_block_empty(p):
+    """
+    block : LBRACE RBRACE
+    """
+    p[0] = []
 
 
 # ============================================================
@@ -170,6 +214,81 @@ def p_expression_statement(p):
 
 
 # ============================================================
+# if 语句
+#
+# 支持：
+# if condition { ... }
+# if condition { ... } else { ... }
+# if condition { ... } else if condition { ... }
+# ============================================================
+
+def p_if_statement_without_else(p):
+    """
+    if_statement : IF expression block
+    """
+    condition = p[2]
+    then_block = p[3]
+
+    p[0] = IfNode(
+        condition,
+        then_block,
+        None
+    )
+
+
+def p_if_statement_with_else(p):
+    """
+    if_statement : IF expression block ELSE block
+    """
+    condition = p[2]
+    then_block = p[3]
+    else_block = p[5]
+
+    p[0] = IfNode(
+        condition,
+        then_block,
+        else_block
+    )
+
+
+def p_if_statement_with_else_if(p):
+    """
+    if_statement : IF expression block ELSE if_statement
+    """
+    condition = p[2]
+    then_block = p[3]
+    else_if_node = p[5]
+
+    p[0] = IfNode(
+        condition,
+        then_block,
+        else_if_node
+    )
+
+
+# ============================================================
+# while 循环
+#
+# 例如：
+# while i < 10 {
+#     i = i + 1;
+# }
+# ============================================================
+
+def p_while_statement(p):
+    """
+    while_statement : WHILE expression block
+    """
+    condition = p[2]
+    body = p[3]
+
+    p[0] = WhileNode(
+        condition,
+        body
+    )
+
+
+# ============================================================
 # 二元运算
 # ============================================================
 
@@ -198,14 +317,6 @@ def p_expression_binary_operation(p):
 
 # ============================================================
 # 一元逻辑运算
-#
-# 例如：
-# not true;
-# not a < b;
-#
-# 按照当前 precedence，not 的优先级高于比较运算。
-# 因此 not a < b 会被解析为 (not a) < b。
-# 如果需要表示 not (a < b)，应显式添加括号。
 # ============================================================
 
 def p_expression_not(p):
@@ -315,7 +426,8 @@ def p_expression_variable(p):
 def p_error(p):
     if p is None:
         raise SyntaxError(
-            "语法错误：输入意外结束，请检查是否缺少分号、右括号或其他符号"
+            "语法错误：输入意外结束，请检查是否缺少分号、右大括号、"
+            "右括号或其他符号"
         )
 
     raise SyntaxError(
@@ -348,15 +460,23 @@ def parse(source_code):
 # ============================================================
 
 def ast_to_dict(node):
+    # 没有 else 分支时，else_block 为 None
+    if node is None:
+        return None
+
+    # 代码块直接使用 Python 列表保存
+    if isinstance(node, list):
+        result = []
+
+        for item in node:
+            result.append(ast_to_dict(item))
+
+        return result
+
     if isinstance(node, Program):
-        statements = []
-
-        for statement in node.statements:
-            statements.append(ast_to_dict(statement))
-
         return {
             "node": "Program",
-            "statements": statements
+            "statements": ast_to_dict(node.statements)
         }
 
     if isinstance(node, LetNode):
@@ -414,21 +534,31 @@ def ast_to_dict(node):
         }
 
     if isinstance(node, CallNode):
-        arguments = []
-
-        for argument in node.args:
-            arguments.append(ast_to_dict(argument))
-
         return {
             "node": "CallNode",
             "name": node.name,
-            "args": arguments
+            "args": ast_to_dict(node.args)
         }
 
     if isinstance(node, ExprStmt):
         return {
             "node": "ExprStmt",
             "expression": ast_to_dict(node.expression)
+        }
+
+    if isinstance(node, IfNode):
+        return {
+            "node": "IfNode",
+            "condition": ast_to_dict(node.condition),
+            "then_block": ast_to_dict(node.then_block),
+            "else_block": ast_to_dict(node.else_block)
+        }
+
+    if isinstance(node, WhileNode):
+        return {
+            "node": "WhileNode",
+            "condition": ast_to_dict(node.condition),
+            "body": ast_to_dict(node.body)
         }
 
     raise TypeError(
@@ -441,7 +571,7 @@ def ast_to_dict(node):
 # ============================================================
 
 if __name__ == "__main__":
-    # 原来的测试：验证算术运算优先级和函数调用
+    # 原来的测试一：算术运算优先级和函数调用
     source_code = "let x = 1 + 2 * 3; say(x);"
 
     ast = parse(source_code)
@@ -454,12 +584,35 @@ if __name__ == "__main__":
 
     print()
 
-    # 新增测试：验证变量声明、比较运算、逻辑运算和布尔字面量
+    # 原来的测试二：比较运算、逻辑运算和布尔字面量
     source_code = "let a = 10; let b = 20; let c = a < b and true;"
 
     ast = parse(source_code)
 
     print("测试二：比较运算与逻辑运算")
+    pprint(
+        ast_to_dict(ast),
+        sort_dicts=False
+    )
+
+    print()
+
+    # 新增测试：while、if、else，以及代码块中的赋值和函数调用
+    source_code = """
+    let i = 0;
+
+    while i < 10 {
+        if i == 5 {
+            say("five");
+        } else {
+            i = i + 1;
+        }
+    }
+    """
+
+    ast = parse(source_code)
+
+    print("测试三：while 循环与 if / else")
     pprint(
         ast_to_dict(ast),
         sort_dicts=False
