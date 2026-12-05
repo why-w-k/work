@@ -20,6 +20,11 @@ from ast_nodes import BreakNode
 from ast_nodes import ContinueNode
 from ast_nodes import FuncDefNode
 from ast_nodes import ReturnNode
+from ast_nodes import ArrayNode
+from ast_nodes import StructDefNode
+from ast_nodes import StructInitNode
+from ast_nodes import FieldAccessNode
+from ast_nodes import IndexAccessNode
 
 
 # ============================================================
@@ -37,15 +42,11 @@ class ContinueException(Exception):
 class ReturnException(Exception):
     def __init__(self, value):
         super().__init__()
-
-        # return 语句携带的返回值
         self.value = value
 
 
 # ============================================================
 # 内置函数
-#
-# 内置函数接收一个已经求值完毕的参数列表。
 # ============================================================
 
 def builtin_say(arguments):
@@ -77,8 +78,7 @@ class Environment:
         # 外层环境
         self.parent = parent
 
-        # 只在最外层环境注册内置函数。
-        # 子环境可以通过 parent 查找到它们。
+        # 只在最外层环境注册内置函数
         if self.parent is None:
             self.builtins["say"] = builtin_say
 
@@ -134,10 +134,7 @@ class Environment:
 
     def get_function(self, name):
         """
-        查找用户函数。
-
-        找到时返回 FuncDefNode；
-        找不到时返回 None，方便调用方继续报错。
+        查找用户函数，找不到时返回 None。
         """
         if name in self.functions:
             return self.functions[name]
@@ -181,6 +178,26 @@ class Evaluator:
 
         return result
 
+    def check_array_index(self, array_value, index):
+        """
+        检查数组对象和下标是否合法。
+        """
+        if not isinstance(array_value, list):
+            raise TypeError(
+                "运行时错误：只有数组才能使用下标访问"
+            )
+
+        if not isinstance(index, int):
+            raise TypeError(
+                "运行时错误：数组下标必须是整数"
+            )
+
+        if index < 0 or index >= len(array_value):
+            raise IndexError(
+                f"运行时错误：数组下标 {index} 越界，"
+                f"当前数组长度为 {len(array_value)}"
+            )
+
     def eval(self, node, env):
         """
         递归计算或执行 AST 节点。
@@ -212,6 +229,100 @@ class Evaluator:
             return node.value
 
         # ====================================================
+        # 数组字面量
+        # ====================================================
+
+        if isinstance(node, ArrayNode):
+            elements = []
+
+            for element_node in node.elements:
+                element_value = self.eval(
+                    element_node,
+                    env
+                )
+                elements.append(element_value)
+
+            return elements
+
+        # ====================================================
+        # 结构体定义
+        #
+        # 当前结构体初始化不依赖定义信息，因此定义本身不需要
+        # 执行任何操作。这里接受 StructDefNode，使包含结构体
+        # 定义的程序可以正常运行。
+        # ====================================================
+
+        if isinstance(node, StructDefNode):
+            return None
+
+        # ====================================================
+        # 结构体初始化
+        # ====================================================
+
+        if isinstance(node, StructInitNode):
+            struct_value = {
+                "__struct_name__": node.struct_name
+            }
+
+            for field in node.fields:
+                field_name = field[0]
+                field_expression = field[1]
+
+                field_value = self.eval(
+                    field_expression,
+                    env
+                )
+
+                struct_value[field_name] = field_value
+
+            return struct_value
+
+        # ====================================================
+        # 数组下标访问
+        # ====================================================
+
+        if isinstance(node, IndexAccessNode):
+            object_value = self.eval(
+                node.object_expr,
+                env
+            )
+
+            index = self.eval(
+                node.index_expr,
+                env
+            )
+
+            self.check_array_index(
+                object_value,
+                index
+            )
+
+            return object_value[index]
+
+        # ====================================================
+        # 结构体字段访问
+        # ====================================================
+
+        if isinstance(node, FieldAccessNode):
+            object_value = self.eval(
+                node.object_expr,
+                env
+            )
+
+            if not isinstance(object_value, dict):
+                raise TypeError(
+                    "运行时错误：只有结构体实例才能访问字段"
+                )
+
+            if node.field_name not in object_value:
+                raise KeyError(
+                    f"运行时错误：结构体中不存在字段 "
+                    f"{node.field_name!r}"
+                )
+
+            return object_value[node.field_name]
+
+        # ====================================================
         # 变量声明
         # ====================================================
 
@@ -228,19 +339,63 @@ class Evaluator:
             return env.get(node.name)
 
         # ====================================================
-        # 变量赋值
+        # 赋值
         # ====================================================
 
         if isinstance(node, AssignNode):
+            # 先计算赋值右侧的值
             value = self.eval(node.value, env)
 
+            # 普通变量赋值
             if isinstance(node.target, VarNode):
                 env.set(node.target.name, value)
                 return None
 
-            raise NotImplementedError(
-                "当前执行器只支持普通变量赋值，"
-                "暂不支持数组下标赋值和结构体字段赋值"
+            # 数组下标赋值
+            if isinstance(node.target, IndexAccessNode):
+                object_value = self.eval(
+                    node.target.object_expr,
+                    env
+                )
+
+                index = self.eval(
+                    node.target.index_expr,
+                    env
+                )
+
+                self.check_array_index(
+                    object_value,
+                    index
+                )
+
+                object_value[index] = value
+                return None
+
+            # 结构体字段赋值
+            if isinstance(node.target, FieldAccessNode):
+                object_value = self.eval(
+                    node.target.object_expr,
+                    env
+                )
+
+                if not isinstance(object_value, dict):
+                    raise TypeError(
+                        "运行时错误：只有结构体实例才能修改字段"
+                    )
+
+                field_name = node.target.field_name
+
+                if field_name not in object_value:
+                    raise KeyError(
+                        f"运行时错误：结构体中不存在字段 "
+                        f"{field_name!r}"
+                    )
+
+                object_value[field_name] = value
+                return None
+
+            raise TypeError(
+                "运行时错误：无效的赋值目标"
             )
 
         # ====================================================
@@ -391,8 +546,6 @@ class Evaluator:
 
         # ====================================================
         # 函数定义
-        #
-        # 遇到定义时只保存 AST，不立即执行函数体。
         # ====================================================
 
         if isinstance(node, FuncDefNode):
@@ -422,7 +575,7 @@ class Evaluator:
         # ====================================================
 
         if isinstance(node, CallNode):
-            # 第一步：先计算全部实参
+            # 先计算全部实参
             arguments = []
 
             for argument_node in node.args:
@@ -432,13 +585,13 @@ class Evaluator:
                 )
                 arguments.append(argument_value)
 
-            # 第二步：优先查找内置函数
+            # 优先查找内置函数
             builtin_function = env.get_builtin(node.name)
 
             if builtin_function is not None:
                 return builtin_function(arguments)
 
-            # 第三步：查找用户定义的函数
+            # 查找用户定义的函数
             function_node = env.get_function(node.name)
 
             if function_node is None:
@@ -457,11 +610,10 @@ class Evaluator:
                     f"实际收到 {actual_count} 个"
                 )
 
-            # 创建函数调用环境。
-            # 按照当前设计，父环境是调用发生时的环境。
+            # 创建函数调用环境
             function_env = Environment(parent=env)
 
-            # 将实参值绑定到形参名
+            # 绑定形参和实参
             index = 0
 
             while index < len(function_node.params):
@@ -476,8 +628,7 @@ class Evaluator:
 
                 index = index + 1
 
-            # 在函数调用环境中依次执行函数体。
-            # ReturnException 会终止函数体并携带返回值。
+            # 执行函数体并捕获 return
             try:
                 result = None
 
@@ -490,7 +641,7 @@ class Evaluator:
             except ReturnException as return_signal:
                 return return_signal.value
 
-            # 函数体没有执行 return 时返回 None
+            # 没有 return 时返回 None
             return None
 
         # ====================================================
@@ -555,7 +706,7 @@ if __name__ == "__main__":
 
     print()
 
-    # 测试三：递归函数与 return
+    # 测试三：递归函数
     source_code = """
     func fib(n: Int) -> Int {
         if n <= 1 {
@@ -569,4 +720,21 @@ if __name__ == "__main__":
     """
 
     print("测试三：递归计算斐波那契数列")
+    run(source_code)
+
+    print()
+
+    # 测试四：数组和结构体
+    source_code = """
+    let arr = [1, 2, 3];
+    arr[0] = 10;
+    say(arr[0]);
+
+    let alice = Student { name: "Alice", score: 90 };
+    alice.score = 95;
+    say(alice.name);
+    say(alice.score);
+    """
+
+    print("测试四：数组与结构体")
     run(source_code)
