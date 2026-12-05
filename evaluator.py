@@ -443,9 +443,19 @@ class Evaluator:
                 return left * right
 
             if node.op == "/":
+                if right == 0:
+                    raise RuntimeError(
+                        "运行时错误：除数不能为零"
+                    )
+
                 return left // right
 
             if node.op == "%":
+                if right == 0:
+                    raise RuntimeError(
+                        "运行时错误：除数不能为零"
+                    )
+
                 return left % right
 
             if node.op == "<":
@@ -768,3 +778,21 @@ if __name__ == "__main__":
 
     print("测试：一元负号")
     run(source_code)
+
+    print()
+
+    print("测试：除法除数为零")
+
+    try:
+        run("say(10 / 0);")
+    except RuntimeError as error:
+        print(error)
+
+    print()
+
+    print("测试：取余除数为零")
+
+    try:
+        run("say(10 % 0);")
+    except RuntimeError as error:
+        print(error)
