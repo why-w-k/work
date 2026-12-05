@@ -17,9 +17,14 @@ class LetNode:
 
 
 class AssignNode:
-    def __init__(self, name, value):
-        # 当前仍然只支持简单变量赋值
-        self.name = name
+    def __init__(self, target, value):
+        # 赋值目标：
+        # 1. VarNode：x = 10;
+        # 2. IndexAccessNode：arr[0] = 10;
+        # 3. FieldAccessNode：alice.score = 95;
+        self.target = target
+
+        # 赋值右侧的表达式节点
         self.value = value
 
 

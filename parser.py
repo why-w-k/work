@@ -260,11 +260,29 @@ def p_type_annotation_array(p):
 
 def p_assign_statement(p):
     """
-    assign_statement : IDENTIFIER ASSIGN expression SEMICOLON
+    assign_statement : postfix_expression ASSIGN expression SEMICOLON
     """
+    target = p[1]
+    value = p[3]
+
+    # postfix_expression 还可能包含函数字面量、函数调用等表达式。
+    # 这些表达式虽然符合 postfix_expression 的语法，
+    # 但不能作为赋值目标，因此在这里限制合法的目标节点。
+    if not isinstance(
+        target,
+        (
+            VarNode,
+            FieldAccessNode,
+            IndexAccessNode
+        )
+    ):
+        raise SyntaxError(
+            "语法错误：赋值左侧必须是变量、数组下标或结构体字段"
+        )
+
     p[0] = AssignNode(
-        p[1],
-        p[3]
+        target,
+        value
     )
 
 
@@ -991,6 +1009,28 @@ if __name__ == "__main__":
     ast = parse(source_code)
 
     print("测试四：函数、数组与结构体")
+    pprint(
+        ast_to_dict(ast),
+        sort_dicts=False
+    )
+
+    
+    print()
+
+    # 测试五：普通变量、数组下标和结构体字段赋值
+    source_code = """
+    let x = 0;
+    let arr = [1, 2, 3];
+    let alice = Student { name: "Alice", score: 90 };
+
+    x = 10;
+    arr[0] = 10 + 2;
+    alice.score = 95;
+    """
+
+    ast = parse(source_code)
+
+    print("测试五：变量、数组下标与结构体字段赋值")
     pprint(
         ast_to_dict(ast),
         sort_dicts=False
